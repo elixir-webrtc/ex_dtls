@@ -48,7 +48,7 @@ defmodule ExDTLS.IntegrationTest do
 
   test "expired cert" do
     # generate expired cert
-    {key, cert} = ExDTLS.generate_key_cert(-1, 0)
+    {key, cert} = ExDTLS.generate_key_cert(-100, -1)
 
     rx_dtls =
       ExDTLS.init(mode: :server, dtls_srtp: true, verify_peer: true, pkey: key, cert: cert)
@@ -58,6 +58,37 @@ defmodule ExDTLS.IntegrationTest do
     {:ok, packets, _timeout} = ExDTLS.do_handshake(tx_dtls)
     {:handshake_packets, packets, _timeout} = feed_packets(rx_dtls, packets)
     assert {:error, :handshake_error} = feed_packets(tx_dtls, packets)
+  end
+
+  describe "handshake without a negotiated SRTP profile fails" do
+    test "when the client doesn't offer SRTP" do
+      server = ExDTLS.init(mode: :server, dtls_srtp: true)
+      client = ExDTLS.init(mode: :client, dtls_srtp: false)
+
+      # the server is the first one to finish the handshake
+      {:ok, packets, _timeout} = ExDTLS.do_handshake(client)
+      {:handshake_packets, packets, _timeout} = feed_packets(server, packets)
+      {:handshake_packets, packets, _timeout} = feed_packets(client, packets)
+      assert {:error, :handshake_error} = feed_packets(server, packets)
+
+      assert {:error, :handshake_not_finished} = ExDTLS.write_data(server, "data")
+    end
+
+    test "when the server doesn't select an SRTP profile" do
+      server = ExDTLS.init(mode: :server, dtls_srtp: false)
+      client = ExDTLS.init(mode: :client, dtls_srtp: true)
+
+      {:ok, packets, _timeout} = ExDTLS.do_handshake(client)
+      {:handshake_packets, packets, _timeout} = feed_packets(server, packets)
+      {:handshake_packets, packets, _timeout} = feed_packets(client, packets)
+
+      # The server fails too, so its last flight comes out with the alert.
+      assert {:error, :handshake_error} = feed_packets(server, packets)
+      assert {:ok, packets} = ExDTLS.close(server)
+      assert {:error, :handshake_error} = feed_packets(client, packets)
+
+      assert {:error, :handshake_not_finished} = ExDTLS.write_data(client, "data")
+    end
   end
 
   describe "close/1" do

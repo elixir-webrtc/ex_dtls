@@ -246,9 +246,13 @@ UNIFEX_TERM get_cert_fingerprint(UnifexEnv *env, UnifexPayload *cert) {
     goto exit;
   }
 
-  if (X509_digest(x509, EVP_sha256(), md, &size) != 1) {
-    return unifex_raise(env, "Can't get cert fingerprint");
+  int digest_res = X509_digest(x509, EVP_sha256(), md, &size);
+  X509_free(x509);
+  if (digest_res != 1) {
+    res_term = unifex_raise(env, "Can't get cert fingerprint");
+    goto exit;
   }
+
   UnifexPayload payload;
   unifex_payload_alloc(env, UNIFEX_PAYLOAD_BINARY, size, &payload);
   memcpy(payload.data, md, size);
@@ -426,6 +430,12 @@ UNIFEX_TERM handle_read_error(UnifexEnv *env, State *state, int ret) {
 }
 
 UNIFEX_TERM handle_handshake_finished(UnifexEnv *env, State *state) {
+  // without an SRTP profile there is no keying material to return
+  if (SSL_get_selected_srtp_profile(state->ssl) == NULL) {
+    DEBUG("Handshake finished without SRTP protection profile");
+    return handle_data_result_error_handshake_error(env);
+  }
+
   UNIFEX_TERM res_term;
   UnifexPayload **gen_packets = NULL;
   int gen_packets_size = 0;
@@ -473,6 +483,7 @@ UNIFEX_TERM handle_handshake_finished(UnifexEnv *env, State *state) {
       keying_material->protection_profile, gen_packets, gen_packets_size);
 
 cleanup:
+  free_keying_material(keying_material);
   free_payload_array(gen_packets, gen_packets_size);
   unifex_payload_release(&client_keying_material);
   unifex_payload_release(&server_keying_material);
