@@ -39,6 +39,12 @@ defmodule ExDTLSTest do
     assert is_binary(cert) == true
   end
 
+  test "do_handshake/1 raises a catchable error in the server mode" do
+    dtls = ExDTLS.init(mode: :server, dtls_srtp: true)
+    # only the client can start a handshake, so there is nothing to send
+    assert_raise ErlangError, ~r/no packets generated/, fn -> ExDTLS.do_handshake(dtls) end
+  end
+
   test "get peer cert" do
     dtls = ExDTLS.init(mode: :server, dtls_srtp: false)
     # before finishing handshake, there should be no peer cert
