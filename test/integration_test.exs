@@ -60,6 +60,37 @@ defmodule ExDTLS.IntegrationTest do
     assert {:error, :handshake_error} = feed_packets(tx_dtls, packets)
   end
 
+  describe "handshake without a negotiated SRTP profile fails" do
+    test "when the client doesn't offer SRTP" do
+      server = ExDTLS.init(mode: :server, dtls_srtp: true)
+      client = ExDTLS.init(mode: :client, dtls_srtp: false)
+
+      # the server is the first one to finish the handshake
+      {:ok, packets, _timeout} = ExDTLS.do_handshake(client)
+      {:handshake_packets, packets, _timeout} = feed_packets(server, packets)
+      {:handshake_packets, packets, _timeout} = feed_packets(client, packets)
+      assert {:error, :handshake_error} = feed_packets(server, packets)
+
+      assert {:error, :handshake_not_finished} = ExDTLS.write_data(server, "data")
+    end
+
+    test "when the server doesn't select an SRTP profile" do
+      server = ExDTLS.init(mode: :server, dtls_srtp: false)
+      client = ExDTLS.init(mode: :client, dtls_srtp: true)
+
+      {:ok, packets, _timeout} = ExDTLS.do_handshake(client)
+      {:handshake_packets, packets, _timeout} = feed_packets(server, packets)
+      {:handshake_packets, packets, _timeout} = feed_packets(client, packets)
+
+      # The server fails too, so its last flight comes out with the alert.
+      assert {:error, :handshake_error} = feed_packets(server, packets)
+      assert {:ok, packets} = ExDTLS.close(server)
+      assert {:error, :handshake_error} = feed_packets(client, packets)
+
+      assert {:error, :handshake_not_finished} = ExDTLS.write_data(client, "data")
+    end
+  end
+
   describe "close/1" do
     test "before handshake has finished (client mode)" do
       dtls = ExDTLS.init(mode: :client, dtls_srtp: true, verify_peer: true)

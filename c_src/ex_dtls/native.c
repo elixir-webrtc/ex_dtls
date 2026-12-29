@@ -426,6 +426,12 @@ UNIFEX_TERM handle_read_error(UnifexEnv *env, State *state, int ret) {
 }
 
 UNIFEX_TERM handle_handshake_finished(UnifexEnv *env, State *state) {
+  // without an SRTP profile there is no keying material to return
+  if (SSL_get_selected_srtp_profile(state->ssl) == NULL) {
+    DEBUG("Handshake finished without SRTP protection profile");
+    return handle_data_result_error_handshake_error(env);
+  }
+
   UNIFEX_TERM res_term;
   UnifexPayload **gen_packets = NULL;
   int gen_packets_size = 0;

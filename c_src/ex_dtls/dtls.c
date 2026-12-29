@@ -82,6 +82,11 @@ SSL *create_ssl(SSL_CTX *ssl_ctx, int mode) {
 
 KeyingMaterial *export_keying_material(SSL *ssl) {
   SRTP_PROTECTION_PROFILE *profile = SSL_get_selected_srtp_profile(ssl);
+  if (profile == NULL) {
+    DEBUG("No SRTP protection profile negotiated");
+    return NULL;
+  }
+
   int master_key_len;
   int master_salt_len;
   switch (profile->id) {
