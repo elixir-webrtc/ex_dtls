@@ -24,6 +24,7 @@ typedef struct KeyingMaterial {
 SSL_CTX *create_ctx(int dtls_srtp);
 SSL *create_ssl(SSL_CTX *ssl_ctx, int mode);
 KeyingMaterial *export_keying_material(SSL *ssl);
+void free_keying_material(KeyingMaterial *keying_material);
 EVP_PKEY *gen_key();
 X509 *gen_cert(EVP_PKEY *pkey, long not_before, long not_after);
 EVP_PKEY *decode_pkey(unsigned char *buf, int len);

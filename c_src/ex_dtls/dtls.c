@@ -150,6 +150,12 @@ KeyingMaterial *export_keying_material(SSL *ssl) {
   return keying_material;
 }
 
+void free_keying_material(KeyingMaterial *keying_material) {
+  free(keying_material->client);
+  free(keying_material->server);
+  free(keying_material);
+}
+
 EVP_PKEY *gen_key() {
   // Based on https://www.openssl.org/docs/man1.1.1/man3/EVP_PKEY_keygen.html
   // and https://www.openssl.org/docs/man3.0/man7/EVP_PKEY-RSA.html
