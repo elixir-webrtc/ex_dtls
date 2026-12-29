@@ -48,7 +48,7 @@ defmodule ExDTLS.IntegrationTest do
 
   test "expired cert" do
     # generate expired cert
-    {key, cert} = ExDTLS.generate_key_cert(-1, 0)
+    {key, cert} = ExDTLS.generate_key_cert(-100, -1)
 
     rx_dtls =
       ExDTLS.init(mode: :server, dtls_srtp: true, verify_peer: true, pkey: key, cert: cert)
